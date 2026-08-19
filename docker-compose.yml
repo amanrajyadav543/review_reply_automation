@@ -1,0 +1,171 @@
+services:
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: review-rabbitmq
+    restart: unless-stopped
+
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD}
+
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "rabbitmq-diagnostics",
+          "-q",
+          "ping"
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+    networks:
+      - review_network
+
+
+  qwen:
+    image: ghcr.io/ggml-org/llama.cpp:server
+
+    container_name: review-qwen
+    restart: unless-stopped
+
+    command:
+      - -hf
+      - Qwen/Qwen2.5-3B-Instruct-GGUF:Q4_K_M
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8080"
+      - -c
+      - "2048"
+
+    volumes:
+      - qwen_cache:/root/.cache/huggingface
+
+    networks:
+      - review_network
+
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+
+    container_name: review-api
+    restart: unless-stopped
+
+    env_file:
+      - .env
+
+    environment:
+      RABBITMQ_URL: amqp://${RABBITMQ_USER}:${RABBITMQ_PASSWORD}@rabbitmq:5672/
+
+      LOCAL_LLM_URL: http://qwen:8080/v1
+      LOCAL_LLM_MODEL: Qwen/Qwen2.5-3B-Instruct-GGUF:Q4_K_M
+
+    volumes:
+      - ./credentials:/app/credentials:ro
+
+    ports:
+      - "8000:8000"
+
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+
+      qwen:
+        condition: service_started
+
+    networks:
+      - review_network
+
+
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+
+    container_name: review-worker
+    restart: unless-stopped
+
+    command:
+      [
+        "python",
+        "-m",
+        "app.workers.review_worker"
+      ]
+
+    env_file:
+      - .env
+
+    environment:
+      RABBITMQ_URL: amqp://${RABBITMQ_USER}:${RABBITMQ_PASSWORD}@rabbitmq:5672/
+
+      LOCAL_LLM_URL: http://qwen:8080/v1
+      LOCAL_LLM_MODEL: Qwen/Qwen2.5-3B-Instruct:Q4_K_M
+
+    volumes:
+      - ./credentials:/app/credentials:ro
+
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+
+      qwen:
+        condition: service_started
+
+    networks:
+      - review_network
+
+
+  scheduler:
+    build:
+      context: .
+      dockerfile: Dockerfile
+
+    container_name: review-scheduler
+    restart: unless-stopped
+
+    command:
+      [
+        "python",
+        "-m",
+        "app.workers.scheduler"
+      ]
+
+    env_file:
+      - .env
+
+    environment:
+      RABBITMQ_URL: amqp://${RABBITMQ_USER}:${RABBITMQ_PASSWORD}@rabbitmq:5672/
+
+      LOCAL_LLM_URL: http://qwen:8080/v1
+      LOCAL_LLM_MODEL: Qwen/Qwen2.5-3B-Instruct-GGUF:Q4_K_M
+
+    volumes:
+      - ./credentials:/app/credentials:ro
+
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+
+      qwen:
+        condition: service_started
+
+    networks:
+      - review_network
+
+
+volumes:
+  rabbitmq_data:
+  qwen_cache:
+
+
+networks:
+  review_network:
+    driver: bridge

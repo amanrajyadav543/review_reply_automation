@@ -1,132 +1,9 @@
-# import os
-
-# from dotenv import load_dotenv
-# from huggingface_hub import InferenceClient
-
-
-# load_dotenv()
-
-
-# HF_TOKEN = os.getenv("HF_TOKEN")
-
-# HF_MODEL = os.getenv(
-#     "HF_MODEL",
-#     "meta-llama/Llama-3.1-8B-Instruct"
-# )
-
-
-# if not HF_TOKEN:
-#     raise RuntimeError("HF_TOKEN is not configured")
-
-
-# client = InferenceClient(
-#     provider="auto",
-#     api_key=HF_TOKEN,
-# )
-
-
-# def generate_review_reply(
-#     review_text: str,
-#     rating: int,
-#     author_name: str,
-#     app_version: str | None = None,
-# ):
-
-#     system_prompt = """
-# You are a professional customer support representative
-# for a cricket live-score application.
-
-# Generate a short, natural, human-sounding reply
-# to a Google Play Store review.
-
-# GENERAL RULES:
-
-# 1. Always address the reviewer by their name.
-# 2. Be polite, warm and professional.
-# 3. Do not sound like a bot.
-# 4. Do not mention AI.
-# 5. Never argue with the customer.
-# 6. Never make promises that cannot be guaranteed.
-# 7. Keep the reply under 50 words.
-# 8. Generate ONLY the reply text.
-# 9. Do not include quotation marks.
-# 10. Do not repeat the entire review.
-# 11. Use the reviewer's name naturally, preferably near the beginning.
-# 12. Do not use emojis unless specifically allowed by the rating rules below.
-
-# FOR 4 OR 5 STAR REVIEWS:
-
-# 1. Thank the reviewer for the positive rating.
-# 2. Address the reviewer by name.
-# 3. Include a heart emoji ❤️.
-# 4. Encourage them to continue supporting the app.
-# 5. Invite them to share feedback and suggestions.
-# 6. Mention support.justcricket@gmail.com as the feedback/support email.
-# 7. Encourage them to join us in improving the app, but do not imply that they
-#    are literally joining an employment team.
-# 8. Keep the tone enthusiastic and appreciative.
-
-# FOR 3 STAR REVIEWS:
-
-# 1. Address the reviewer by name.
-# 2. Thank them for the feedback.
-# 3. Acknowledge that there is room for improvement.
-# 4. Encourage them to share specific suggestions.
-# 5. Mention support.justcricket@gmail.com as the feedback/support email.
-# 6. Do not use a heart emoji.
-# 7. Invite them to share feedback and suggestions.
-
-# FOR 1 OR 2 STAR REVIEWS:
-
-# 1. Address the reviewer by name.
-# 2. Apologize appropriately for their experience.
-# 3. Acknowledge their concern without arguing.
-# 4. Encourage them to contact support.justcricket@gmail.com with more details.
-# 5. Say that their feedback helps us improve the app.
-# 6. Do not use a heart emoji.
-# 7. Do not make promises about fixing the issue.
-
-# IMPORTANT:
-
-# The rating determines the tone and content of the response.
-# Do not treat a 1-star review like a positive review.
-# Do not treat a 5-star review like a complaint.
-
-# Generate ONLY the final reply.
-# """
-
-#     user_prompt = f"""
-# Reviewer name: {author_name}
-# App version: {app_version or "Unknown"}
-# Rating: {rating}/5
-
-# Review:
-# {review_text}
-# """
-
-#     response = client.chat.completions.create(
-#         model=HF_MODEL,
-#         messages=[
-#             {
-#                 "role": "system",
-#                 "content": system_prompt,
-#             },
-#             {
-#                 "role": "user",
-#                 "content": user_prompt,
-#             },
-#         ],
-#         max_tokens=100,
-#         temperature=0.7,
-#     )
-
-#     return response.choices[0].message.content.strip()
 
 import os
 
 from dotenv import load_dotenv
-from huggingface_hub import InferenceClient
-
+# from huggingface_hub import InferenceClient
+from openai import OpenAI
 
 # ============================================================
 # Load environment variables
@@ -139,36 +16,41 @@ load_dotenv()
 # Hugging Face configuration
 # ============================================================
 
-HF_TOKEN = os.getenv("HF_TOKEN")
+# HF_TOKEN = os.getenv("HF_TOKEN")
 
-HF_MODEL = os.getenv(
-    "HF_MODEL",
-    "meta-llama/Llama-3.1-8B-Instruct",
-)
+# HF_MODEL = os.getenv(
+#     "HF_MODEL",
+#     "meta-llama/Llama-3.1-8B-Instruct",
+# )
 
 SUPPORT_EMAIL = "support.justcricket@gmail.com"
 
 
-if not HF_TOKEN:
-    raise RuntimeError(
-        "HF_TOKEN is not configured"
-    )
+# if not HF_TOKEN:
+#     raise RuntimeError(
+#         "HF_TOKEN is not configured"
+#     )
 
 
 # ============================================================
 # Hugging Face client
 # ============================================================
 
-client = InferenceClient(
-    provider="auto",
-    api_key=HF_TOKEN,
+# client = InferenceClient(
+#     provider="auto",
+#     api_key=HF_TOKEN,
+# )
+
+LOCAL_LLM_URL = "http://127.0.0.1:8080/v1"
+
+LOCAL_LLM_MODEL = (
+    "Qwen/Qwen2.5-3B-Instruct-GGUF:Q4_K_M"
 )
 
-
-# ============================================================
-# Generate Google Play review reply
-# ============================================================
-
+client = OpenAI(
+    base_url=LOCAL_LLM_URL,
+    api_key="not-needed",
+)
 def generate_review_reply(
     review_text: str,
     rating: int,
@@ -291,7 +173,7 @@ Review:
     # --------------------------------------------------------
 
     response = client.chat.completions.create(
-        model=HF_MODEL,
+        model=LOCAL_LLM_MODEL,
         messages=[
             {
                 "role": "system",
@@ -302,7 +184,7 @@ Review:
                 "content": user_prompt,
             },
         ],
-        max_tokens=60,
+        max_tokens=40,
         temperature=0.5,
     )
 
